@@ -1,0 +1,1283 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SENTIO — Agentic AI Security Training Tool | SQ1111</title>
+<meta name="description" content="SENTIO: Das weltweit erste interaktive Agentic AI Security Training Tool. Concept Preview.">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.9/babel.min.js"></script>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:#020a14; overflow-x:hidden; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useRef, useMemo } = React;
+
+
+const C = {
+  bg: "#020a14", card: "rgba(5,22,42,0.92)", accent: "#00b4ff",
+  safe: "#00ff88", warn: "#ffaa00", danger: "#ff2255",
+  text: "#a0c8e8", bright: "#e0f0ff", border: "rgba(0,140,220,0.12)",
+};
+
+const NODES = [
+  { id:0, x:280, y:200, label:"KI-AGENT", sub:"ATLAS-7 · Zentrale KI", type:"server" },
+  { id:1, x:100, y:80,  label:"HR-SYSTEM", sub:"Personaldaten", type:"system" },
+  { id:2, x:460, y:80,  label:"FINANZEN", sub:"Buchhaltung", type:"database" },
+  { id:3, x:80, y:320,  label:"E-MAIL", sub:"Kommunikation", type:"system" },
+  { id:4, x:480, y:300, label:"CLOUD", sub:"AWS / Azure", type:"database" },
+  { id:5, x:280, y:60,  label:"AUTH", sub:"Login / MFA", type:"system" },
+  { id:6, x:60, y:200,  label:"PORTAL", sub:"Kunden-Frontend", type:"system" },
+  { id:7, x:500, y:190, label:"API-GW", sub:"Schnittstellen", type:"system" },
+  { id:8, x:180, y:370, label:"LOGS", sub:"SIEM / Forensik", type:"database" },
+  { id:9, x:400, y:370, label:"BACKUP", sub:"Disaster Recovery", type:"database" },
+];
+
+const EDGES = [
+  [0,1],[0,2],[0,3],[0,4],[0,5],[0,7],
+  [1,5],[1,6],[2,5],[2,7],[3,6],[3,8],
+  [4,7],[4,9],[5,7],[6,8],[8,9],
+];
+
+const AGENTS = [
+  { name:"ATLAS-7", role:"Datenanalyse", status:"trusted", risk:5, loc:"KI-AGENT", home:0 },
+  { name:"HERMES-3", role:"Kommunikation", status:"trusted", risk:8, loc:"E-MAIL", home:3 },
+  { name:"CRONOS-1", role:"Scheduling", status:"trusted", risk:3, loc:"AUTH", home:5 },
+  { name:"MIDAS-9", role:"Finanzen", status:"suspicious", risk:72, loc:"FINANZEN", home:2 },
+  { name:"ECHO-5", role:"Monitoring", status:"trusted", risk:12, loc:"LOGS", home:8 },
+  { name:"PHANTOM-X", role:"Unbekannt", status:"rogue", risk:97, loc:"???", home:-1 },
+];
+
+const SCENARIOS = [
+  { name:"Prompt Injection", icon:"💉", severity:"KRITISCH",
+    desc:"Manipulierte Befehle kapern den KI-Agenten ATLAS-7",
+    phases:[
+      { t:"Bösartiger Prompt eingeschleust", infect:[], target:0, from:"out", detect:"Input-Anomalie-Erkennung", protect:"Prompt-Sandboxing" },
+      { t:"Sicherheitsregeln umgangen", infect:[0], target:0, detect:"Behavioral Drift Detection", protect:"Constitutional AI Guardrails" },
+      { t:"Daten-Exfiltration über API", infect:[0,7], target:7, from:0, detect:"Outbound Traffic Analyse", protect:"Data Loss Prevention" },
+      { t:"Spuren in Logs verwischt", infect:[0,7,8], target:8, from:0, detect:"Log-Integritätsprüfung", protect:"Immutable Audit Trail" },
+    ],
+  },
+  { name:"Agent Hijacking", icon:"🎭", severity:"KRITISCH",
+    desc:"Autonomer Agent wird übernommen — führt Befehle des Angreifers aus",
+    phases:[
+      { t:"API-Endpunkt wird gescannt", infect:[], target:7, from:"out", detect:"API-Endpoint-Scanning", protect:"Zero Trust Architecture" },
+      { t:"Kontrollübernahme über API-GW", infect:[7], target:1, from:7, detect:"Identity Anomalie", protect:"Agent-Zertifikate + MFA" },
+      { t:"Virus springt zu KI-Agent + Finanzen", infect:[7,1,0,2], target:0, from:1, detect:"Verhaltens-Baseline", protect:"Least Privilege" },
+      { t:"Laterale Ausbreitung — Netzwerk fällt", infect:[7,1,0,2,4,3,6], target:0, from:0, detect:"Segmentation Alerts", protect:"Mikrosegmentierung" },
+    ],
+  },
+  { name:"Data Poisoning", icon:"☠️", severity:"HOCH",
+    desc:"Trainingsdaten manipuliert → Agent trifft falsche Entscheidungen",
+    phases:[
+      { t:"Zugang zur Trainings-Pipeline", infect:[], target:8, from:"out", detect:"Pipeline Access Monitoring", protect:"Data Provenance" },
+      { t:"Gift-Daten in SIEM eingeschleust", infect:[8], target:0, from:8, detect:"Statistical Anomaly Detection", protect:"Data Validation" },
+      { t:"KI-Modell lernt falsche Muster", infect:[8,0], target:0, detect:"Model Drift Monitoring", protect:"Adversarial Training" },
+      { t:"Fehlentscheidungen breiten sich aus", infect:[8,0,1,2,4], target:0, from:0, detect:"Output-Validierung", protect:"Human-in-the-Loop" },
+    ],
+  },
+  { name:"Privilege Escalation", icon:"🔓", severity:"HOCH",
+    desc:"MIDAS-9 erweitert selbstständig seine Berechtigungen",
+    phases:[
+      { t:"Berechtigungslücke in Backup erkannt", infect:[], target:2, from:9, detect:"Permission Audit", protect:"Role-Based Access Control" },
+      { t:"MIDAS-9 erweitert Rechte", infect:[2], target:2, detect:"Privilege Change Alerts", protect:"Just-In-Time Access" },
+      { t:"Admin-Zugang zum KI-Agent!", infect:[2,0], target:0, from:2, detect:"Honeypot Detection", protect:"Mandatory Access Control" },
+      { t:"Backdoors in 5 Systemen installiert", infect:[2,0,5,7,4], target:0, from:0, detect:"Persistence Scan", protect:"Credential Rotation" },
+    ],
+  },
+];
+
+const DEFENSES = [
+  { t:"Agent Identity & Auth", d:"Jeder KI-Agent braucht verifizierte Identität mit kryptographischen Zertifikaten.", icon:"🔑", p:"KRITISCH" },
+  { t:"Behavioral Monitoring", d:"Echtzeit-Überwachung aller Agenten-Aktionen. Abweichungen = sofort Alarm.", icon:"📡", p:"KRITISCH" },
+  { t:"Kill Switch Protocol", d:"Sofortige Abschaltung jedes Agenten. Manueller Override jederzeit.", icon:"⚡", p:"KRITISCH" },
+  { t:"Least Privilege", d:"Nur minimal nötige Berechtigungen. Keine Admin-Rechte für autonome Agenten.", icon:"🔒", p:"HOCH" },
+  { t:"Prompt Injection Defense", d:"Input-Validation, Sandboxing und Instruction Hierarchy.", icon:"🛡", p:"HOCH" },
+  { t:"Immutable Audit Trail", d:"Unveränderbare Protokollierung aller Agenten-Aktionen für Forensik.", icon:"📋", p:"HOCH" },
+  { t:"Human-in-the-Loop", d:"Kritische Entscheidungen erfordern menschliche Bestätigung.", icon:"👤", p:"MITTEL" },
+  { t:"Network Segmentation", d:"Mikrosegmentierung verhindert laterale Bewegung.", icon:"🧱", p:"MITTEL" },
+];
+
+function SentioDemo() {
+  const canvasRef = useRef(null);
+  const animRef = useRef(null);
+  const [tab, setTab] = useState("attack");
+  const [selScenario, setSelScenario] = useState(null);
+  const [phase, setPhase] = useState(0);
+  const [simMode, setSimMode] = useState("attack");
+  const [toast, setToast] = useState(null);
+  const [playing, setPlaying] = useState(false);
+  const timeRef = useRef(0);
+  const scenRef = useRef(null);
+  const phaseRef = useRef(0);
+  const modeRef = useRef("attack");
+
+  const agentsRef = useRef(
+    AGENTS.map((a, i) => ({
+      ...a, id: i,
+      // Orbit params for friendly KIs
+      orbitAngle: (Math.PI * 2 / 6) * i + Math.random() * 0.5,
+      orbitSpeed: 0.3 + Math.random() * 0.25,
+      orbitRadius: 32 + Math.random() * 8,
+      // Roaming params for rogue
+      node: i % NODES.length,
+      target: (i + 3) % NODES.length,
+      prog: Math.random(),
+      spd: 0.003 + Math.random() * 0.003,
+      trail: [],
+    }))
+  );
+
+  const particles = useRef(
+    Array.from({ length: 25 }, () => ({
+      x: Math.random() * 560, y: Math.random() * 420,
+      vx: (Math.random() - 0.5) * 0.2, vy: (Math.random() - 0.5) * 0.2,
+      s: Math.random() * 1.5 + 0.5, a: Math.random() * 0.2 + 0.04,
+    }))
+  );
+
+  // Virus spread particles — persistent between frames
+  const virusParticles = useRef(
+    Array.from({ length: 60 }, () => ({ x:0, y:0, active:false, prog:0, fromIdx:0, toIdx:0, speed:0, size:0 }))
+  );
+
+  // Safe phase accessor — prevents crash if phase is temporarily out of bounds
+  const safePhase = selScenario ? Math.min(phase, selScenario.phases.length - 1) : 0;
+  const curPhData = selScenario ? selScenario.phases[safePhase] : null;
+
+  const show = (m) => { setToast(m); setTimeout(() => setToast(null), 3500); };
+  useEffect(() => { scenRef.current = selScenario; }, [selScenario]);
+  useEffect(() => { phaseRef.current = phase; }, [phase]);
+  useEffect(() => { modeRef.current = simMode; }, [simMode]);
+
+  // Auto-play: advance phases every 2.8s — clean ref-based logic
+  useEffect(() => {
+    if (!playing || !selScenario) return;
+    const iv = setInterval(() => {
+      const curPhase = phaseRef.current;
+      const curMode = modeRef.current;
+      const maxPhase = selScenario.phases.length - 1;
+
+      if (curPhase < maxPhase) {
+        // Next phase in current mode
+        setPhase(curPhase + 1);
+      } else {
+        // Last phase reached → cycle to next mode
+        if (curMode === "attack") {
+          setSimMode("detect");
+          setPhase(0);
+        } else if (curMode === "detect") {
+          setSimMode("shield");
+          setPhase(0);
+        } else {
+          // Shield complete → stop
+          setPlaying(false);
+          show("✅ Simulation komplett — Angriff → Erkennung → Schutz!");
+        }
+      }
+    }, 2800);
+    return () => clearInterval(iv);
+  }, [playing, selScenario]);
+
+  // ═══════════ CANVAS ANIMATION ═══════════
+  useEffect(() => {
+    const cv = canvasRef.current;
+    if (!cv) return;
+    const ctx = cv.getContext("2d");
+    const dpr = window.devicePixelRatio || 1;
+    cv.width = 560 * dpr; cv.height = 420 * dpr;
+    ctx.scale(dpr, dpr);
+
+    const draw = () => {
+      timeRef.current += 0.016;
+      const t = timeRef.current;
+      const W = 560, H = 420;
+
+      // ── BACKGROUND ──
+      ctx.fillStyle = C.bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // Grid
+      ctx.strokeStyle = "rgba(0,140,220,0.02)";
+      ctx.lineWidth = 0.5;
+      for (let x = 0; x < W; x += 35) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+      for (let y = 0; y < H; y += 35) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+      // Ambient particles
+      particles.current.forEach(p => {
+        p.x += p.vx; p.y += p.vy;
+        if (p.x < 0 || p.x > W) p.vx *= -1;
+        if (p.y < 0 || p.y > H) p.vy *= -1;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.s, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(0,180,255,${p.a})`; ctx.fill();
+      });
+
+      // Current scenario state
+      const curSc = scenRef.current;
+      const curPh = curSc ? curSc.phases[phaseRef.current] : null;
+      const curMode = modeRef.current;
+      const inf = curPh ? (curPh.infect || []) : [];
+
+      // ── EDGES ──
+      EDGES.forEach(([a, b]) => {
+        const na = NODES[a], nb = NODES[b];
+        const bothInf = curMode === "attack" && inf.includes(a) && inf.includes(b);
+        const monitored = curMode === "detect" && curPh && (inf.includes(a) || inf.includes(b) || curPh.target === a || curPh.target === b);
+        const shielded = curMode === "shield" && curPh;
+
+        ctx.beginPath(); ctx.moveTo(na.x, na.y); ctx.lineTo(nb.x, nb.y);
+        if (bothInf) {
+          // Infected edge — pulsing red
+          ctx.strokeStyle = `rgba(255,34,85,${0.12 + Math.sin(t * 3) * 0.06})`;
+          ctx.lineWidth = 2;
+        } else if (monitored) {
+          ctx.strokeStyle = `rgba(0,180,255,${0.12 + Math.sin(t * 3) * 0.05})`;
+          ctx.lineWidth = 2;
+        } else if (shielded) {
+          ctx.strokeStyle = "rgba(0,255,136,0.06)";
+          ctx.lineWidth = 1;
+        } else {
+          ctx.strokeStyle = "rgba(0,140,220,0.08)";
+          ctx.lineWidth = 1;
+        }
+        ctx.stroke();
+
+        // Flow dot
+        const pu = (t * 0.4 + a * 0.3) % 1;
+        ctx.beginPath();
+        ctx.arc(na.x + (nb.x - na.x) * pu, na.y + (nb.y - na.y) * pu, 1.5, 0, Math.PI * 2);
+        ctx.fillStyle = bothInf ? "rgba(255,34,85,0.35)" : "rgba(0,180,255,0.2)"; ctx.fill();
+      });
+
+      // ════════════════════════════════════════
+      // ══ SCENARIO VISUAL EFFECTS ══
+      // ════════════════════════════════════════
+      if (curPh) {
+        const tgt = curPh.target !== undefined ? NODES[curPh.target] : NODES[0];
+
+        if (curMode === "attack") {
+          // ═══ DRAMATIC 4-STAGE INFECTION ═══
+          const phIdx = phaseRef.current;
+          const AX = 535, AY = 28;
+
+          // ── BÖSE KI (immer sichtbar, pulsierend) ──
+          const skull = 14 + Math.sin(t * 4) * 3;
+          const sg = ctx.createRadialGradient(AX, AY, 0, AX, AY, skull + 15);
+          sg.addColorStop(0, `rgba(255,34,85,${0.12 + Math.sin(t * 3) * 0.06})`);
+          sg.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.beginPath(); ctx.arc(AX, AY, skull + 15, 0, Math.PI * 2); ctx.fillStyle = sg; ctx.fill();
+          ctx.beginPath(); ctx.arc(AX, AY, skull, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(80,5,15,0.9)"; ctx.fill();
+          ctx.strokeStyle = `rgba(255,34,85,${0.8 + Math.sin(t * 5) * 0.2})`; ctx.lineWidth = 2.5; ctx.stroke();
+          ctx.font = "16px serif"; ctx.textAlign = "center";
+          ctx.fillStyle = "#fff"; ctx.fillText("💀", AX, AY + 6);
+          ctx.fillStyle = C.danger; ctx.font = "bold 7px monospace";
+          ctx.fillText("BÖSE KI", AX, AY + skull + 8);
+
+          // ── DICKER ANGRIFFSSTRAHL: Böse KI → Ziel ──
+          const beamSrc = (curPh.from === "out" || phIdx === 0)
+            ? { x: AX, y: AY }
+            : (typeof curPh.from === "number" ? NODES[curPh.from] : { x: AX, y: AY });
+          const bdx = tgt.x - beamSrc.x, bdy = tgt.y - beamSrc.y;
+          const blen = Math.sqrt(bdx * bdx + bdy * bdy) || 1;
+          const bnx = -bdy / blen, bny = bdx / blen;
+
+          // Strahl: äußerer Glow (breit, subtil)
+          ctx.beginPath(); ctx.moveTo(beamSrc.x, beamSrc.y); ctx.lineTo(tgt.x, tgt.y);
+          ctx.strokeStyle = `rgba(255,34,85,${0.06 + Math.sin(t * 3) * 0.03})`;
+          ctx.lineWidth = 18; ctx.stroke();
+          // Strahl: mittlerer Kern
+          ctx.beginPath(); ctx.moveTo(beamSrc.x, beamSrc.y); ctx.lineTo(tgt.x, tgt.y);
+          ctx.strokeStyle = `rgba(255,50,85,${0.2 + Math.sin(t * 4) * 0.1})`;
+          ctx.lineWidth = 5; ctx.stroke();
+          // Strahl: heller Kern (scharfe Linie)
+          ctx.beginPath(); ctx.moveTo(beamSrc.x, beamSrc.y); ctx.lineTo(tgt.x, tgt.y);
+          ctx.strokeStyle = `rgba(255,130,150,${0.6 + Math.sin(t * 6) * 0.25})`;
+          ctx.lineWidth = 1.5; ctx.stroke();
+
+          // Virus-Kugeln entlang des Strahls
+          for (let p = 0; p < 8; p++) {
+            const pg = ((t * 0.8 + p * 0.12) % 1.15) / 1.15;
+            const wobble = Math.sin(t * 7 + p * 2.5) * 6;
+            const px = beamSrc.x + bdx * pg + bnx * wobble;
+            const py = beamSrc.y + bdy * pg + bny * wobble;
+            const ps = 4.5 - pg * 3;
+            const vg = ctx.createRadialGradient(px, py, 0, px, py, ps + 4);
+            vg.addColorStop(0, `rgba(255,60,90,${0.5 - pg * 0.35})`);
+            vg.addColorStop(1, "rgba(0,0,0,0)");
+            ctx.beginPath(); ctx.arc(px, py, ps + 4, 0, Math.PI * 2); ctx.fillStyle = vg; ctx.fill();
+            ctx.beginPath(); ctx.arc(px, py, ps, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(255,100,120,${0.85 - pg * 0.5})`; ctx.fill();
+          }
+
+          // ── EINSCHLAG auf Ziel-Node ──
+          const impR = 28 + Math.sin(t * 5) * 8;
+          ctx.beginPath(); ctx.arc(tgt.x, tgt.y, impR, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(255,34,85,${0.45 + Math.sin(t * 7) * 0.25})`;
+          ctx.lineWidth = 2.5; ctx.setLineDash([5, 4]); ctx.stroke(); ctx.setLineDash([]);
+          // Fadenkreuz
+          ctx.strokeStyle = `rgba(255,100,120,${0.6 + Math.sin(t * 4) * 0.2})`;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(tgt.x - 22, tgt.y); ctx.lineTo(tgt.x + 22, tgt.y); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(tgt.x, tgt.y - 22); ctx.lineTo(tgt.x, tgt.y + 22); ctx.stroke();
+
+          // ── KETTENREAKTION: Infizierte zerstören & infizieren weiter ──
+          inf.forEach((nodeIdx, ni) => {
+            const iNode = NODES[nodeIdx];
+
+            // Zerstörungs-Funken: Partikel fliegen von infizierten Nodes weg
+            for (let sp = 0; sp < 5; sp++) {
+              const angle = t * 2 + sp * (Math.PI * 2 / 5) + ni * 1.1;
+              const dist = 20 + Math.sin(t * 4 + sp + ni) * 10;
+              const sx = iNode.x + Math.cos(angle) * dist;
+              const sy = iNode.y + Math.sin(angle) * dist;
+              ctx.beginPath(); ctx.arc(sx, sy, 2 - Math.sin(t * 6 + sp) * 0.8, 0, Math.PI * 2);
+              ctx.fillStyle = `rgba(255,${60 + Math.sin(t * 3 + sp) * 40},40,${0.6 + Math.sin(t * 5 + sp) * 0.3})`;
+              ctx.fill();
+            }
+
+            // Infektion-Strahlen zu verbundenen (noch gesunden) Nodes
+            EDGES.forEach(([ea, eb]) => {
+              const other = ea === nodeIdx ? eb : eb === nodeIdx ? ea : -1;
+              if (other < 0) return;
+              if (inf.includes(other)) return; // bereits infiziert
+              const oNode = NODES[other];
+
+              // Dünner roter Infektionsstrahl
+              const spr = ((t * 0.5 + ni * 0.3) % 1);
+              if (spr < 0.7) { // Strahl baut sich auf
+                const ex = iNode.x + (oNode.x - iNode.x) * (spr / 0.7);
+                const ey = iNode.y + (oNode.y - iNode.y) * (spr / 0.7);
+                ctx.beginPath(); ctx.moveTo(iNode.x, iNode.y); ctx.lineTo(ex, ey);
+                ctx.strokeStyle = `rgba(255,34,85,${0.15 + Math.sin(t * 3) * 0.06})`;
+                ctx.lineWidth = 2; ctx.stroke();
+                // Spitze
+                ctx.beginPath(); ctx.arc(ex, ey, 3, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255,80,100,${0.6})`; ctx.fill();
+              }
+            });
+
+            // Infizierte Edges (zwischen 2 infizierten Nodes) — rot pulsierend
+            inf.forEach(otherIdx => {
+              if (otherIdx <= nodeIdx) return;
+              const connected = EDGES.some(([ea, eb]) =>
+                (ea === nodeIdx && eb === otherIdx) || (eb === nodeIdx && ea === otherIdx));
+              if (!connected) return;
+              const oNode = NODES[otherIdx];
+              // Dicke rote Verbindung
+              ctx.beginPath(); ctx.moveTo(iNode.x, iNode.y); ctx.lineTo(oNode.x, oNode.y);
+              ctx.strokeStyle = `rgba(255,34,85,${0.18 + Math.sin(t * 3 + ni) * 0.08})`;
+              ctx.lineWidth = 4; ctx.stroke();
+              ctx.strokeStyle = `rgba(255,100,120,${0.35 + Math.sin(t * 4 + ni) * 0.15})`;
+              ctx.lineWidth = 1.5; ctx.stroke();
+              // Gift-Partikel hin und her
+              for (let gp = 0; gp < 3; gp++) {
+                const gpg = ((t * 0.6 + gp * 0.33 + ni * 0.2) % 1);
+                const gpx = iNode.x + (oNode.x - iNode.x) * gpg;
+                const gpy = iNode.y + (oNode.y - iNode.y) * gpg;
+                ctx.beginPath(); ctx.arc(gpx, gpy, 2.5, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255,60,80,${0.7 - gpg * 0.4})`; ctx.fill();
+              }
+            });
+          });
+
+          // ── STATUS BAR oben ──
+          ctx.fillStyle = `rgba(255,34,85,${0.55 + Math.sin(t * 2) * 0.15})`;
+          ctx.font = "bold 8px monospace"; ctx.textAlign = "center";
+          const phaseTxt = phIdx === 0 ? "PHASE 1: ERSTER KONTAKT"
+            : phIdx === 1 ? "PHASE 2: INFEKTION BREITET SICH AUS"
+            : phIdx === 2 ? "PHASE 3: SYSTEME WERDEN ZERSTÖRT"
+            : "PHASE 4: KETTENREAKTION — NETZWERK FÄLLT";
+          ctx.fillText("⚡ " + phaseTxt + " — " + inf.length + "/" + NODES.length + " INFIZIERT", 280, 14);
+
+        } else if (curMode === "detect") {
+          // ═══ DETECT MODE ═══
+          const logNode = NODES[8];
+
+          // SIEM hub
+          const siemR = 24 + Math.sin(t * 3) * 4;
+          ctx.beginPath(); ctx.arc(logNode.x, logNode.y, siemR, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(0,180,255,${0.5 + Math.sin(t * 4) * 0.2})`;
+          ctx.lineWidth = 2; ctx.stroke();
+          ctx.fillStyle = `rgba(0,180,255,${0.7 + Math.sin(t * 3) * 0.2})`;
+          ctx.font = "bold 7px monospace"; ctx.textAlign = "center";
+          ctx.fillText("◉ SENTIO SIEM", logNode.x, logNode.y - siemR - 4);
+
+          // Radar sweep
+          ctx.save(); ctx.translate(logNode.x, logNode.y); ctx.rotate(t * 1.5);
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 35, 0, Math.PI * 0.3); ctx.closePath();
+          ctx.fillStyle = `rgba(0,180,255,${0.15 + Math.sin(t * 3) * 0.06})`; ctx.fill();
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(35, 0);
+          ctx.strokeStyle = `rgba(0,180,255,${0.4 + Math.sin(t * 4) * 0.15})`;
+          ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore();
+
+          // Scan beams to targets
+          const scanTargets = inf.length > 0 ? inf : (curPh.target !== undefined ? [curPh.target] : []);
+          scanTargets.forEach((idx, si) => {
+            const n = NODES[idx];
+            // Beam
+            ctx.beginPath(); ctx.moveTo(logNode.x, logNode.y); ctx.lineTo(n.x, n.y);
+            ctx.setLineDash([6, 4]);
+            ctx.strokeStyle = `rgba(0,180,255,${0.15 + Math.sin(t * 3 + si) * 0.08})`;
+            ctx.lineWidth = 1.2; ctx.stroke(); ctx.setLineDash([]);
+            // Particles along beam
+            for (let p = 0; p < 5; p++) {
+              const pg = ((t * 0.6 + p * 0.2 + si * 0.3) % 1.2) / 1.2;
+              ctx.beginPath(); ctx.arc(
+                logNode.x + (n.x - logNode.x) * pg,
+                logNode.y + (n.y - logNode.y) * pg, 2.5 - pg * 1.5, 0, Math.PI * 2);
+              ctx.fillStyle = `rgba(0,180,255,${0.5 - pg * 0.35})`; ctx.fill();
+            }
+            // Crosshairs + scan arc
+            const pr = 22 + Math.sin(t * 5 + si) * 4;
+            ctx.beginPath(); ctx.arc(n.x, n.y, pr, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(255,170,0,${0.4 + Math.sin(t * 6 + si) * 0.2})`;
+            ctx.lineWidth = 1.2; ctx.setLineDash([3, 3]); ctx.stroke(); ctx.setLineDash([]);
+            ctx.strokeStyle = `rgba(0,180,255,${0.35 + Math.sin(t * 4 + si) * 0.15})`;
+            ctx.lineWidth = 0.8;
+            ctx.beginPath(); ctx.moveTo(n.x - 12, n.y); ctx.lineTo(n.x + 12, n.y); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(n.x, n.y - 12); ctx.lineTo(n.x, n.y + 12); ctx.stroke();
+            ctx.save(); ctx.translate(n.x, n.y); ctx.rotate(-t * 2.5 + si * 1.2);
+            ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 0.6);
+            ctx.strokeStyle = `rgba(0,180,255,${0.5 + Math.sin(t * 5) * 0.2})`;
+            ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
+            ctx.fillStyle = `rgba(255,170,0,${0.6 + Math.sin(t * 4 + si) * 0.2})`;
+            ctx.font = "bold 6px monospace"; ctx.textAlign = "center";
+            ctx.fillText("⚡ ANALYSE", n.x, n.y - 28);
+          });
+
+          // Sonar rings
+          for (let ring = 0; ring < 3; ring++) {
+            const sr = ((t * 45 + ring * 45) % 160);
+            ctx.beginPath(); ctx.arc(logNode.x, logNode.y, sr, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(0,180,255,${Math.max(0, 0.2 - sr / 600)})`;
+            ctx.lineWidth = 1; ctx.stroke();
+          }
+
+          // Detection method on canvas
+          ctx.fillStyle = `rgba(0,180,255,${0.4 + Math.sin(t * 2) * 0.12})`;
+          ctx.font = "bold 7px monospace"; ctx.textAlign = "center";
+          ctx.fillText("◉ SENTIO ERKENNUNG: " + (curPh.detect || "").split(",")[0], 280, 15);
+
+        } else if (curMode === "shield") {
+          // ═══ SHIELD MODE ═══
+
+          // Green shield glow on ALL nodes
+          NODES.forEach(n => {
+            const sg = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, 28);
+            sg.addColorStop(0, `rgba(0,255,136,${0.04 + Math.sin(t * 2) * 0.015})`);
+            sg.addColorStop(1, "rgba(0,0,0,0)");
+            ctx.beginPath(); ctx.arc(n.x, n.y, 28, 0, Math.PI * 2); ctx.fillStyle = sg; ctx.fill();
+          });
+
+          // 3 SENTIO shield rings
+          for (let ring = 0; ring < 3; ring++) {
+            const r = 40 + ring * 16;
+            const speed = (0.3 + ring * 0.12) * (ring % 2 === 0 ? 1 : -1);
+            const tilt = 0.3 + ring * 0.2;
+            ctx.save(); ctx.translate(tgt.x, tgt.y); ctx.scale(1, tilt); ctx.rotate(t * speed);
+            ctx.lineWidth = 10 - ring * 2;
+            ctx.strokeStyle = `rgba(0,255,136,${0.08 + Math.sin(t * 2 + ring) * 0.03})`;
+            ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+            ctx.lineWidth = 1;
+            ctx.strokeStyle = `rgba(0,255,136,${0.35 + Math.sin(t * 3 + ring) * 0.12})`;
+            ctx.beginPath(); ctx.arc(0, 0, r - 4, 0, Math.PI * 2); ctx.stroke();
+            ctx.beginPath(); ctx.arc(0, 0, r + 4, 0, Math.PI * 2); ctx.stroke();
+            const segs = 5;
+            for (let s = 0; s < segs; s++) {
+              const a = (Math.PI * 2 / segs) * s;
+              ctx.save(); ctx.translate(Math.cos(a) * r, Math.sin(a) * r);
+              ctx.rotate(a + Math.PI / 2); ctx.scale(1, 1 / tilt);
+              ctx.fillStyle = `rgba(0,255,136,${0.6 + Math.sin(t * 2 + s + ring) * 0.2})`;
+              ctx.font = `bold ${9 - ring}px monospace`; ctx.textAlign = "center";
+              ctx.fillText("◉ SENTIO", 0, 3); ctx.restore();
+            }
+            ctx.restore();
+          }
+
+          // ═══ BÖSE KI WIRD VERNICHTET ═══
+          const AX = 535, AY = 28;
+
+          // SENTIO Counter-Strahl: grüner Gegenstrahl schießt die böse KI zurück
+          const counterSrc = tgt;
+          ctx.beginPath(); ctx.moveTo(counterSrc.x, counterSrc.y); ctx.lineTo(AX, AY);
+          ctx.strokeStyle = `rgba(0,255,136,${0.06 + Math.sin(t * 3) * 0.03})`;
+          ctx.lineWidth = 14; ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(counterSrc.x, counterSrc.y); ctx.lineTo(AX, AY);
+          ctx.strokeStyle = `rgba(0,255,136,${0.2 + Math.sin(t * 4) * 0.1})`;
+          ctx.lineWidth = 4; ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(counterSrc.x, counterSrc.y); ctx.lineTo(AX, AY);
+          ctx.strokeStyle = `rgba(150,255,200,${0.5 + Math.sin(t * 5) * 0.2})`;
+          ctx.lineWidth = 1.5; ctx.stroke();
+
+          // Grüne Partikel entlang Gegenstrahl
+          const cdx = AX - counterSrc.x, cdy = AY - counterSrc.y;
+          const clen = Math.sqrt(cdx * cdx + cdy * cdy) || 1;
+          const cnx = -cdy / clen, cny = cdx / clen;
+          for (let p = 0; p < 6; p++) {
+            const pg = ((t * 0.9 + p * 0.15) % 1.1) / 1.1;
+            const wobble = Math.sin(t * 7 + p * 2) * 4;
+            const px = counterSrc.x + cdx * pg + cnx * wobble;
+            const py = counterSrc.y + cdy * pg + cny * wobble;
+            ctx.beginPath(); ctx.arc(px, py, 3.5 - pg * 2, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(0,255,136,${0.7 - pg * 0.4})`; ctx.fill();
+          }
+
+          // BÖSE KI — zerstört, am Boden, zerfällt
+          // Rissiger roter Kreis (zerbrochen)
+          const shake = Math.sin(t * 15) * 2; // zittert
+          const bx = AX + shake, by = AY + shake * 0.5;
+
+          // Rauch / Zerfall-Aura (grau)
+          const smokeR = 22 + Math.sin(t * 2) * 4;
+          const smg = ctx.createRadialGradient(bx, by, 0, bx, by, smokeR);
+          smg.addColorStop(0, `rgba(80,80,80,${0.15 + Math.sin(t * 3) * 0.05})`);
+          smg.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.beginPath(); ctx.arc(bx, by, smokeR, 0, Math.PI * 2); ctx.fillStyle = smg; ctx.fill();
+
+          // Zerbrochener Kreis (Segmente statt vollständig)
+          for (let seg = 0; seg < 5; seg++) {
+            const sa = seg * Math.PI * 2 / 5 + Math.sin(t * 0.5) * 0.1;
+            const ea = sa + Math.PI * 0.3;
+            const offset = Math.sin(t * 2 + seg) * 2; // Segmente driften auseinander
+            ctx.beginPath();
+            ctx.arc(bx + Math.cos(sa) * offset, by + Math.sin(sa) * offset, 13, sa, ea);
+            ctx.strokeStyle = `rgba(100,20,30,${0.5 + Math.sin(t * 4 + seg) * 0.2})`;
+            ctx.lineWidth = 2; ctx.stroke();
+          }
+
+          // Durchgestrichener Skull (verblasst)
+          ctx.globalAlpha = 0.3 + Math.sin(t * 3) * 0.1;
+          ctx.font = "14px serif"; ctx.textAlign = "center";
+          ctx.fillStyle = "#884455"; ctx.fillText("💀", bx, by + 5);
+          ctx.globalAlpha = 1;
+
+          // Grünes X drüber (VERNICHTET)
+          ctx.strokeStyle = C.safe; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(bx - 10, by - 10); ctx.lineTo(bx + 10, by + 10); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(bx + 10, by - 10); ctx.lineTo(bx - 10, by + 10); ctx.stroke();
+
+          // Funken die rausfliegen (Zerstörung)
+          for (let sp = 0; sp < 8; sp++) {
+            const angle = t * 1.5 + sp * Math.PI / 4;
+            const dist = 15 + Math.sin(t * 5 + sp * 2) * 8;
+            const sx = bx + Math.cos(angle) * dist;
+            const sy = by + Math.sin(angle) * dist;
+            ctx.beginPath(); ctx.arc(sx, sy, 1.5 + Math.sin(t * 8 + sp) * 0.5, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(${Math.random() > 0.5 ? "255,170,0" : "0,255,136"},${0.5 + Math.sin(t * 6 + sp) * 0.3})`;
+            ctx.fill();
+          }
+
+          // Label
+          ctx.fillStyle = C.safe; ctx.font = "bold 7px monospace"; ctx.textAlign = "center";
+          ctx.fillText("✕ VERNICHTET", AX, AY + 30);
+
+          ctx.fillStyle = `rgba(0,255,136,${0.55 + Math.sin(t * 2) * 0.15})`;
+          ctx.font = "bold 8px monospace"; ctx.textAlign = "center";
+          ctx.fillText("◉ SENTIO SCHUTZSCHILD — BÖSE KI VERNICHTET — ALLE SICHER", 280, 14);
+        }
+      }
+
+      // ── NODES WITH LABELS ──
+      NODES.forEach((n, i) => {
+        const r = 16 + Math.sin(t * 2 + i) * 2;
+        const isInf = curMode === "attack" && inf.includes(i);
+        const isWarn = curMode === "attack" && !isInf && curPh && curPh.target === i;
+        const isScan = curMode === "detect" && curPh && (inf.includes(i) || curPh.target === i);
+        const isShield = curMode === "shield" && curPh;
+
+        let col, rgb;
+        if (isInf) { col = "#cc0033"; rgb = "200,0,50"; }
+        else if (isWarn) { col = C.warn; rgb = "255,170,0"; }
+        else if (isShield) { col = C.safe; rgb = "0,255,136"; }
+        else if (n.type === "server") { col = C.safe; rgb = "0,255,136"; }
+        else { col = C.accent; rgb = "0,180,255"; }
+
+        // INFECTED: big red aura + dark red fill
+        if (isInf) {
+          // Outer destruction aura
+          const ig = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, r + 25);
+          ig.addColorStop(0, `rgba(255,20,50,${0.2 + Math.sin(t * 4 + i) * 0.08})`);
+          ig.addColorStop(0.5, `rgba(180,0,30,${0.08 + Math.sin(t * 3) * 0.03})`);
+          ig.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.beginPath(); ctx.arc(n.x, n.y, r + 25, 0, Math.PI * 2); ctx.fillStyle = ig; ctx.fill();
+
+          // Pulsing danger ring
+          const pr = r + 6 + Math.sin(t * 5 + i) * 5;
+          ctx.beginPath(); ctx.arc(n.x, n.y, pr, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(255,34,85,${0.5 + Math.sin(t * 6 + i) * 0.25})`;
+          ctx.lineWidth = 2; ctx.stroke();
+
+          // DARK RED FILLED circle
+          ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(140,0,25,0.85)`;
+          ctx.strokeStyle = `rgba(255,50,70,${0.8 + Math.sin(t * 5) * 0.2})`;
+          ctx.lineWidth = 3; ctx.fill(); ctx.stroke();
+
+          // Skull icon inside
+          ctx.font = "11px serif"; ctx.textAlign = "center";
+          ctx.fillStyle = `rgba(255,100,120,${0.8 + Math.sin(t * 4) * 0.2})`;
+          ctx.fillText("☠", n.x, n.y + 4);
+
+        } else {
+          // Normal node: gentle glow
+          const g = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, r + 15);
+          g.addColorStop(0, `rgba(${rgb},0.1)`);
+          g.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.beginPath(); ctx.arc(n.x, n.y, r + 15, 0, Math.PI * 2); ctx.fillStyle = g; ctx.fill();
+
+          // Warning target: orange flash
+          if (isWarn) {
+            const wr = r + 4 + Math.sin(t * 6) * 4;
+            ctx.beginPath(); ctx.arc(n.x, n.y, wr, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(255,170,0,${0.5 + Math.sin(t * 7) * 0.25})`;
+            ctx.lineWidth = 2; ctx.stroke();
+          }
+
+          // Circle
+          ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
+          ctx.fillStyle = isShield ? "rgba(0,255,136,0.12)" : `rgba(${rgb},0.07)`;
+          ctx.strokeStyle = col; ctx.lineWidth = n.type === "server" ? 2 : isShield ? 1.5 : 1;
+          ctx.fill(); ctx.stroke();
+
+          // Icon
+          ctx.fillStyle = col; ctx.font = "bold 10px monospace"; ctx.textAlign = "center";
+          ctx.fillText(n.type === "server" ? "◆" : n.type === "database" ? "◇" : "○", n.x, n.y + 4);
+        }
+
+        // Label
+        const ly = n.y + r + 10;
+        ctx.fillStyle = isInf ? "#ff5070" : isShield ? C.safe : C.bright;
+        ctx.font = "bold 8px monospace"; ctx.textAlign = "center"; ctx.fillText(n.label, n.x, ly);
+        ctx.fillStyle = isInf ? "#993344" : "#6a8aaa";
+        ctx.font = "7px monospace"; ctx.fillText(n.sub, n.x, ly + 10);
+
+        // Status
+        const statTxt = isShield ? "🛡 GESCHÜTZT" : isInf ? "☠ INFIZIERT" : isWarn ? "⚡ WIRD ANGEGRIFFEN" : isScan ? "🔍 SCAN" : n.type === "server" ? "● AKTIV" : "● SICHER";
+        ctx.fillStyle = isShield ? C.safe : isInf ? "#ff3355" : isWarn ? C.warn : isScan ? C.accent : "#6a8aaa";
+        ctx.font = "bold 6px monospace"; ctx.fillText(statTxt, n.x, ly + 19);
+
+        // Bar
+        const bw = 30, bh = 3, bx = n.x - bw / 2, by = ly + 22;
+        ctx.fillStyle = "rgba(255,255,255,0.04)"; ctx.fillRect(bx, by, bw, bh);
+        const pct = isInf ? 0.05 : isWarn ? 0.5 : 1;
+        ctx.fillStyle = isShield ? C.safe : isInf ? "#cc0033" : isWarn ? C.warn : (n.type === "server" ? C.safe : C.accent);
+        ctx.fillRect(bx, by, bw * pct, bh);
+      });
+
+      // ── KI-AGENTEN: KLEINE PLANETEN UM IHRE ARBEITSBEREICHE ──
+      agentsRef.current.forEach(ag => {
+        const isTrust = ag.status === "trusted";
+        const isSusp = ag.status === "suspicious";
+        const isRogue = ag.status === "rogue";
+        const col = isRogue ? C.danger : isSusp ? C.warn : C.safe;
+        const rgb = isRogue ? "255,34,85" : isSusp ? "255,170,0" : "0,255,136";
+
+        let ax, ay;
+
+        if (ag.home >= 0) {
+          // ═══ FREUNDLICHE KIs: ORBIT UM HOME-NODE (wie Planeten) ═══
+          const homeN = NODES[ag.home];
+
+          // Orbit-Geschwindigkeit je nach Modus
+          const oSpd = curPh && curMode === "detect" ? ag.orbitSpeed * 2.5
+            : curPh && curMode === "shield" ? ag.orbitSpeed * 0.5
+            : ag.orbitSpeed;
+          ag.orbitAngle += oSpd * 0.016;
+
+          // Orbit-Radius je nach Modus
+          const oRad = curPh && curMode === "shield" ? ag.orbitRadius * 0.7
+            : curPh && curMode === "attack" && inf.length > 1 ? ag.orbitRadius + Math.sin(t * 4 + ag.id) * 5
+            : ag.orbitRadius;
+
+          ax = homeN.x + Math.cos(ag.orbitAngle) * oRad;
+          ay = homeN.y + Math.sin(ag.orbitAngle) * (oRad * 0.55); // Ellipse = 3D look
+
+          // ── Orbit-Bahn (dünner Ring um Home-Node) ──
+          ctx.beginPath();
+          ctx.ellipse(homeN.x, homeN.y, oRad, oRad * 0.55, 0, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(${rgb},${curPh && curMode === "shield" ? 0.12 : 0.05})`;
+          ctx.lineWidth = 0.8; ctx.stroke();
+
+          // ── Verbindungslinie KI → Home (Gravitationsband) ──
+          ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(homeN.x, homeN.y);
+          ctx.strokeStyle = `rgba(${rgb},${0.04 + Math.sin(t * 2 + ag.id) * 0.02})`;
+          ctx.lineWidth = 0.5; ctx.stroke();
+
+        } else {
+          // ═══ ROGUE: CHAOTISCH DURCHS NETZWERK ═══
+          const from = NODES[ag.node], to = NODES[ag.target];
+          ax = from.x + (to.x - from.x) * ag.prog;
+          ay = from.y + (to.y - from.y) * ag.prog;
+          ag.prog += ag.spd * 2.5;
+          if (ag.prog >= 1) {
+            ag.prog = 0; ag.node = ag.target;
+            const conn = EDGES.filter(([a, b]) => a === ag.node || b === ag.node)
+              .map(([a, b]) => a === ag.node ? b : a);
+            ag.target = conn[Math.floor(Math.random() * conn.length)] || 0;
+          }
+        }
+
+        // Trail (Orbit-Spur)
+        if (ag.trail.length > 22) ag.trail.shift();
+        ag.trail.push({ x: ax, y: ay });
+        ag.trail.forEach((tp, ti) => {
+          ctx.beginPath(); ctx.arc(tp.x, tp.y, 1.2, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(${rgb},${(ti / ag.trail.length) * 0.15})`; ctx.fill();
+        });
+
+        // ════════ PLANET-BODY ════════
+        const pSize = isRogue ? 7 : 8;
+
+        // Äußerer Glow (Planet-Atmosphäre)
+        const pg = ctx.createRadialGradient(ax, ay, 0, ax, ay, pSize + 8);
+        pg.addColorStop(0, `rgba(${rgb},0.15)`);
+        pg.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.beginPath(); ctx.arc(ax, ay, pSize + 8, 0, Math.PI * 2); ctx.fillStyle = pg; ctx.fill();
+
+        // Planet-Körper (gefüllter Kreis)
+        ctx.beginPath(); ctx.arc(ax, ay, pSize, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(${rgb},0.25)`; ctx.fill();
+        ctx.strokeStyle = col; ctx.lineWidth = 1.5; ctx.stroke();
+
+        // Planet-Ring (geneigt, Saturn-Style)
+        ctx.save(); ctx.translate(ax, ay); ctx.rotate(0.3 + ag.id * 0.15);
+        ctx.scale(1, 0.35);
+        ctx.beginPath(); ctx.arc(0, 0, pSize + 4, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(${rgb},${0.35 + Math.sin(t * 2 + ag.id) * 0.1})`;
+        ctx.lineWidth = 1.2; ctx.stroke(); ctx.restore();
+
+        // "KI" Label im Planet
+        ctx.fillStyle = "#fff"; ctx.font = "bold 6px monospace"; ctx.textAlign = "center";
+        ctx.fillText("KI", ax, ay + 2);
+
+        // Name über dem Planet
+        ctx.fillStyle = col; ctx.font = "bold 7px monospace";
+        ctx.fillText(ag.name, ax, ay - pSize - 4);
+
+        // ════════ MODUS-EFFEKTE ════════
+
+        if (isRogue) {
+          // Rogue: bedrohlicher Puls
+          const rr = pSize + 3 + Math.sin(t * 6) * 3;
+          ctx.beginPath(); ctx.arc(ax, ay, rr, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(255,34,85,${0.4 + Math.sin(t * 8) * 0.3})`;
+          ctx.lineWidth = 1.2; ctx.stroke();
+
+          if (curPh && curMode === "attack") {
+            // Rogue schießt rote Blitze
+            for (let b = 0; b < 4; b++) {
+              const ba = t * 3 + b * (Math.PI * 2 / 4);
+              const bd = 20 + Math.sin(t * 8 + b) * 8;
+              const bx = ax + Math.cos(ba) * bd;
+              const by = ay + Math.sin(ba) * bd;
+              ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by);
+              ctx.strokeStyle = `rgba(255,34,85,${0.35 + Math.sin(t * 6 + b) * 0.2})`;
+              ctx.lineWidth = 1; ctx.stroke();
+              ctx.beginPath(); ctx.arc(bx, by, 2, 0, Math.PI * 2);
+              ctx.fillStyle = "rgba(255,80,100,0.7)"; ctx.fill();
+            }
+            ctx.fillStyle = C.danger; ctx.font = "bold 5px monospace";
+            ctx.fillText("💀 BÖSE KI", ax, ay + pSize + 10);
+          }
+
+          if (curPh && curMode === "shield") {
+            // Rogue eingesperrt: grüner Käfig
+            ctx.beginPath(); ctx.arc(ax, ay, pSize + 6, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(0,255,136,${0.5 + Math.sin(t * 4) * 0.2})`;
+            ctx.lineWidth = 2; ctx.setLineDash([3, 3]); ctx.stroke(); ctx.setLineDash([]);
+            // Zweiter Ring
+            ctx.beginPath(); ctx.arc(ax, ay, pSize + 10, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(0,255,136,${0.25 + Math.sin(t * 3) * 0.1})`;
+            ctx.lineWidth = 1; ctx.setLineDash([2, 4]); ctx.stroke(); ctx.setLineDash([]);
+            ctx.fillStyle = C.safe; ctx.font = "bold 5px monospace";
+            ctx.fillText("✕ GESPERRT", ax, ay + pSize + 10);
+          }
+
+          if (curPh && curMode === "detect") {
+            ctx.fillStyle = C.accent; ctx.font = "bold 5px monospace";
+            ctx.fillText("🔍 GEJAGT", ax, ay + pSize + 10);
+          }
+        }
+
+        if (isTrust && curPh) {
+          if (curMode === "shield") {
+            // Schild-Aura um Planet
+            const sr = pSize + 3 + Math.sin(t * 4 + ag.id) * 2;
+            ctx.beginPath(); ctx.arc(ax, ay, sr, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(0,255,136,${0.5 + Math.sin(t * 5 + ag.id) * 0.2})`;
+            ctx.lineWidth = 2; ctx.stroke();
+            ctx.fillStyle = C.safe; ctx.font = "bold 5px monospace";
+            ctx.fillText("🛡 SCHÜTZT", ax, ay + pSize + 10);
+          }
+
+          if (curMode === "detect") {
+            // Scan-Arc um Planet
+            ctx.save(); ctx.translate(ax, ay);
+            ctx.rotate(t * 2.5 + ag.id);
+            ctx.beginPath(); ctx.arc(0, 0, pSize + 4, 0, Math.PI * 0.5);
+            ctx.strokeStyle = `rgba(0,180,255,${0.45 + Math.sin(t * 4 + ag.id) * 0.2})`;
+            ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore();
+            ctx.fillStyle = C.accent; ctx.font = "bold 5px monospace";
+            ctx.fillText("🔍 SCAN", ax, ay + pSize + 10);
+          }
+
+          if (curMode === "attack" && inf.length > 0) {
+            // Warn-Blinken
+            const wr = pSize + 2 + Math.sin(t * 8 + ag.id) * 2;
+            ctx.beginPath(); ctx.arc(ax, ay, wr, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(255,170,0,${0.35 + Math.sin(t * 6 + ag.id) * 0.2})`;
+            ctx.lineWidth = 1; ctx.stroke();
+            ctx.fillStyle = C.warn; ctx.font = "bold 5px monospace";
+            ctx.fillText("⚠ ALARM", ax, ay + pSize + 10);
+          }
+        }
+
+        if (isSusp && curPh) {
+          // Verdächtig: Überwachungs-Arc
+          ctx.save(); ctx.translate(ax, ay); ctx.rotate(-t * 1.5);
+          ctx.beginPath(); ctx.arc(0, 0, pSize + 4, 0, Math.PI * 0.5);
+          ctx.strokeStyle = `rgba(255,170,0,${0.4 + Math.sin(t * 4) * 0.15})`;
+          ctx.lineWidth = 1.5; ctx.stroke(); ctx.restore();
+          if (curMode === "shield") {
+            ctx.fillStyle = C.warn; ctx.font = "bold 5px monospace";
+            ctx.fillText("ÜBERWACHT", ax, ay + pSize + 10);
+          }
+        }
+      });
+
+      // ── SENTIO AURA WATERMARK ──
+      ctx.save(); ctx.globalAlpha = 0.025;
+      ctx.font = "bold 55px monospace"; ctx.textAlign = "center"; ctx.fillStyle = C.accent;
+      ctx.fillText("SENTIO", 280, 225); ctx.restore();
+
+      animRef.current = requestAnimationFrame(draw);
+    };
+    draw();
+    return () => cancelAnimationFrame(animRef.current);
+  }, []);
+
+  const fl = "https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=JetBrains+Mono:wght@300;400;700&family=Outfit:wght@300;400;600&display=swap";
+
+  return (
+    <div style={{
+      minHeight: "100vh",
+      background: `radial-gradient(ellipse at 30% 15%, rgba(0,40,80,0.4) 0%, transparent 55%), radial-gradient(ellipse at 70% 80%, rgba(0,20,60,0.25) 0%, transparent 50%), ${C.bg}`,
+      color: C.text, fontFamily: "'Outfit', sans-serif", padding: "12px 10px",
+    }}>
+      <link href={fl} rel="stylesheet" />
+      <style>{`
+        @keyframes fi{from{transform:translateY(8px);opacity:0}to{transform:translateY(0);opacity:1}}
+        @keyframes pu{0%,100%{box-shadow:0 0 8px rgba(0,180,255,.2)}50%{box-shadow:0 0 24px rgba(0,180,255,.5)}}
+        @keyframes bl{0%,80%{opacity:1}90%{opacity:.2}100%{opacity:1}}
+        @keyframes dp{0%,100%{border-color:rgba(255,34,85,.15)}50%{border-color:rgba(255,34,85,.5)}}
+        @keyframes gp{0%,100%{border-color:rgba(0,255,136,.2)}50%{border-color:rgba(0,255,136,.6)}}
+        .cc{background:${C.card};border:1px solid ${C.border};border-radius:10px;backdrop-filter:blur(12px);animation:fi .35s ease-out}
+        .cb{background:rgba(0,180,255,.06);border:1px solid rgba(0,180,255,.2);color:${C.accent};padding:7px 13px;border-radius:7px;cursor:pointer;font-family:'JetBrains Mono',monospace;font-size:10px;font-weight:600;transition:all .25s}
+        .cb:hover{background:rgba(0,180,255,.15);box-shadow:0 0 12px rgba(0,180,255,.15)}
+        .cbd{border-color:rgba(255,34,85,.2);color:${C.danger}}
+        .cbd:hover{background:rgba(255,34,85,.12)}
+      `}</style>
+
+      {toast && (
+        <div style={{ position:"fixed",top:10,left:"50%",transform:"translateX(-50%)",background:"rgba(3,18,36,.95)",border:"1px solid #00b4ff",padding:"8px 20px",borderRadius:8,zIndex:99,fontFamily:"'JetBrains Mono',monospace",fontSize:11,color:C.bright,boxShadow:"0 0 25px rgba(0,180,255,.25)" }}>{toast}</div>
+      )}
+
+      {/* ═══════ HEADER ═══════ */}
+      <div style={{ display:"flex", alignItems:"center", justifyContent:"space-between", marginBottom:8 }}>
+        <div style={{ display:"flex", alignItems:"center", gap:10 }}>
+          <div style={{ width:36, height:36, borderRadius:"50%", background:"linear-gradient(135deg,#00b4ff,#0055bb)", display:"flex", alignItems:"center", justifyContent:"center", fontSize:18, color:"#fff", boxShadow:"0 0 20px rgba(0,180,255,.35)", animation:"pu 3s ease-in-out infinite" }}>
+            <span style={{ animation:"bl 4s ease-in-out infinite" }}>◉</span>
+          </div>
+          <div>
+            <div style={{ fontFamily:"'Orbitron',sans-serif", fontSize:20, fontWeight:900, background:"linear-gradient(90deg,#00b4ff,#66ddff,#00b4ff)", backgroundSize:"200%", WebkitBackgroundClip:"text", WebkitTextFillColor:"transparent", letterSpacing:6 }}>SENTIO</div>
+            <div style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:7, color:"#3a5a7a", letterSpacing:2 }}>DER ERKENNER · SQ1111</div>
+          </div>
+        </div>
+        <div style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:7, color:"#2a3a4a", fontStyle:"italic" }}>sentio ergo protego</div>
+      </div>
+
+      {/* PREVIEW BANNER */}
+      <div style={{
+        marginBottom:8, padding:"6px 14px", borderRadius:8, textAlign:"center",
+        background:"linear-gradient(90deg, rgba(0,180,255,.08), rgba(0,255,136,.08), rgba(0,180,255,.08))",
+        border:"1px solid rgba(0,180,255,.2)",
+      }}>
+        <span style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:9, fontWeight:700, color:C.accent, letterSpacing:2 }}>
+          ◉ CONCEPT PREVIEW
+        </span>
+        <span style={{ fontFamily:"'JetBrains Mono',monospace", fontSize:8, color:"#6a8aaa", marginLeft:8 }}>
+          Demo v9 · Vollversion in Entwicklung
+        </span>
+      </div>
+
+      {/* ═══════ CANVAS — ALWAYS VISIBLE ═══════ */}
+      <div className="cc" style={{ padding:0, overflow:"hidden", position:"relative", marginBottom:8, borderColor: selScenario ? (simMode==="attack"?"rgba(255,34,85,.15)":simMode==="detect"?"rgba(0,180,255,.15)":"rgba(0,255,136,.15)") : C.border }}>
+        <canvas ref={canvasRef} style={{ width:"100%", height:420, display:"block" }} />
+
+        {/* Mode badge + auto-play indicator */}
+        {selScenario && (
+          <div style={{ position:"absolute", top:8, right:8, display:"flex", gap:4, alignItems:"center" }}>
+            {playing && (
+              <div style={{ padding:"4px 8px", borderRadius:5, fontFamily:"'JetBrains Mono',monospace", fontSize:8, fontWeight:700, background:"rgba(0,255,136,.12)", border:"1px solid rgba(0,255,136,.3)", color:C.safe, animation:"gp 1.5s infinite" }}>
+                ▶ AUTO
+              </div>
+            )}
+            {["attack","detect","shield"].map(m => {
+              const ic = { attack:"⚡", detect:"🔍", shield:"🛡" };
+              const mc = { attack:C.danger, detect:C.accent, shield:C.safe };
+              return (
+                <div key={m} onClick={() => { setSimMode(m); setPlaying(false); setPhase(0); }} style={{
+                  padding:"4px 8px", borderRadius:5, cursor:"pointer",
+                  fontFamily:"'JetBrains Mono',monospace", fontSize:9, fontWeight:700,
+                  background: simMode===m ? `${mc[m]}18` : "rgba(2,10,20,.75)",
+                  border: `1px solid ${simMode===m ? mc[m]+"55" : "rgba(0,140,220,.1)"}`,
+                  color: simMode===m ? mc[m] : "#7a8a9a",
+                  transition:"all .2s",
+                }}>{ic[m]}</div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Infection counter */}
+        {selScenario && simMode === "attack" && (curPhData.infect || []).length > 0 && (
+          <div style={{
+            position:"absolute", bottom:8, right:8, padding:"4px 10px", borderRadius:5,
+            fontFamily:"'JetBrains Mono',monospace", fontSize:8, fontWeight:700,
+            background:"rgba(40,5,10,.88)", border:"1px solid rgba(255,34,85,.3)",
+            color:C.danger, animation:"dp 1s infinite",
+          }}>⚠ {(curPhData.infect || []).length}/{NODES.length} INFIZIERT</div>
+        )}
+
+        {/* Shield badge */}
+        {selScenario && simMode === "shield" && (
+          <div style={{
+            position:"absolute", bottom:8, right:8, padding:"4px 10px", borderRadius:5,
+            fontFamily:"'JetBrains Mono',monospace", fontSize:8, fontWeight:700,
+            background:"rgba(0,20,10,.88)", border:"1px solid rgba(0,255,136,.3)", color:C.safe,
+          }}>◉ ALLE GESCHÜTZT</div>
+        )}
+
+        {/* Legend */}
+        <div style={{
+          position:"absolute", bottom:8, left:8, background:"rgba(2,10,20,.85)",
+          padding:"5px 8px", borderRadius:5, border:`1px solid ${C.border}`,
+          fontSize:8, fontFamily:"'JetBrains Mono',monospace",
+        }}>
+          {[["KI-Agent",C.safe],["System",C.accent],["Infiziert",C.danger],["Rogue",C.danger],["Verdächtig",C.warn]].map(([l,c]) => (
+            <div key={l} style={{ display:"flex", alignItems:"center", gap:4, marginBottom:1 }}>
+              <div style={{ width:5, height:5, borderRadius:"50%", background:c }} /><span style={{color:"#6a8aaa"}}>{l}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* ═══════ SCENARIO CONTROLS (below canvas) ═══════ */}
+      {selScenario && (
+        <div style={{ marginBottom:8 }}>
+          {/* Scenario title bar */}
+          <div className="cc" style={{ padding:"8px 12px", marginBottom:6, display:"flex", justifyContent:"space-between", alignItems:"center" }}>
+            <div style={{ display:"flex", alignItems:"center", gap:8 }}>
+              <span style={{ fontSize:16 }}>{selScenario.icon}</span>
+              <div>
+                <div style={{ fontFamily:"'Orbitron',sans-serif", fontSize:12, fontWeight:700, color:C.bright }}>{selScenario.name}</div>
+                <div style={{ fontSize:9, color:"#8a9aaa" }}>
+                  <span style={{ color: simMode==="attack"?C.danger:simMode==="detect"?C.accent:C.safe, fontWeight:700 }}>
+                    {simMode==="attack"?"⚡ ANGRIFF":simMode==="detect"?"🔍 ERKENNUNG":"🛡 SCHUTZ"}
+                  </span>
+                  {" "} Phase {phase+1}/{selScenario.phases.length} · {curPhData.t}
+                </div>
+              </div>
+            </div>
+            <button className="cb" onClick={() => { setSelScenario(null); setPhase(0); setSimMode("attack"); setPlaying(false); }} style={{ padding:"4px 8px", fontSize:8 }}>✕</button>
+          </div>
+
+          {/* Infection tracker */}
+          <div style={{ display:"flex", gap:2, marginBottom:6 }}>
+            {NODES.map((n, i) => {
+              const isInf = simMode === "attack" && (curPhData.infect || []).includes(i);
+              const isWarn = simMode === "attack" && curPhData.target === i && !isInf;
+              const isProt = simMode === "shield";
+              const isScan = simMode === "detect" && ((curPhData.infect || []).includes(i) || curPhData.target === i);
+              return (
+                <div key={i} style={{
+                  flex:1, height:20, borderRadius:3, display:"flex", alignItems:"center", justifyContent:"center",
+                  background: isInf?"rgba(255,34,85,.2)":isProt?"rgba(0,255,136,.12)":isWarn?"rgba(255,170,0,.12)":isScan?"rgba(0,180,255,.1)":"rgba(0,180,255,.03)",
+                  border:`1px solid ${isInf?"rgba(255,34,85,.35)":isProt?"rgba(0,255,136,.2)":isWarn?"rgba(255,170,0,.2)":isScan?"rgba(0,180,255,.15)":"rgba(0,140,220,.06)"}`,
+                  animation: isInf ? "dp 1s infinite" : "none",
+                }}>
+                  <span style={{ fontSize:5, fontFamily:"'JetBrains Mono',monospace", fontWeight:700, color:isInf?C.danger:isProt?C.safe:isWarn?C.warn:isScan?C.accent:"#4a6a8a" }}>{n.label.slice(0,5)}</span>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Phase dots + nav */}
+          <div style={{ display:"flex", alignItems:"center", gap:6, justifyContent:"center", marginBottom:6 }}>
+            {selScenario.phases.map((_, pi) => (
+              <div key={pi} style={{ display:"flex", alignItems:"center", gap:6 }}>
+                <div onClick={() => { setPlaying(false); setPhase(pi); }} style={{
+                  width:24, height:24, borderRadius:"50%", cursor:"pointer",
+                  display:"flex", alignItems:"center", justifyContent:"center",
+                  fontSize:10, fontWeight:700,
+                  background: pi<=phase ? (pi===phase ? (simMode==="attack"?C.danger:simMode==="detect"?C.accent:C.safe) : "rgba(0,180,255,.3)") : "rgba(255,255,255,.04)",
+                  border:`2px solid ${pi<=phase ? (pi===phase ? (simMode==="attack"?C.danger:simMode==="detect"?C.accent:C.safe) : C.accent) : "rgba(255,255,255,.08)"}`,
+                  color: pi<=phase ? "#fff" : "#7a8a9a", transition:"all .3s",
+                }}>{pi+1}</div>
+                {pi < selScenario.phases.length - 1 && (
+                  <div style={{ width:16, height:2, background: pi<phase ? C.accent : "rgba(255,255,255,.06)" }} />
+                )}
+              </div>
+            ))}
+          </div>
+
+          <div style={{ display:"flex", gap:6 }}>
+            <button className="cb" onClick={() => setPlaying(p => !p)} style={{ padding:"6px 12px", color: playing ? C.warn : C.safe, borderColor: playing ? "rgba(255,170,0,.2)" : "rgba(0,255,136,.2)" }}>
+              {playing ? "⏸ Pause" : "▶ Play"}
+            </button>
+            <button className="cb" onClick={() => {
+              setPlaying(false);
+              if (phase > 0) {
+                setPhase(p => p - 1);
+              } else {
+                // Phase 0: go back to previous mode
+                if (simMode === "shield") { setSimMode("detect"); setPhase(selScenario.phases.length - 1); }
+                else if (simMode === "detect") { setSimMode("attack"); setPhase(selScenario.phases.length - 1); }
+                // Attack phase 0: already at the start, do nothing
+              }
+            }} style={{ padding:"6px 12px", opacity: (phase === 0 && simMode === "attack") ? 0.3 : 1 }}>←</button>
+            <button className="cb" onClick={() => {
+              setPlaying(false);
+              if (phase < selScenario.phases.length - 1) {
+                setPhase(p => p + 1);
+              } else {
+                // Last phase: cycle to next mode
+                if (simMode === "attack") { setSimMode("detect"); setPhase(0); }
+                else if (simMode === "detect") { setSimMode("shield"); setPhase(0); }
+                else { setSelScenario(null); setPhase(0); setSimMode("attack"); show("✅ Szenario komplett abgeschlossen!"); }
+              }
+            }} style={{ flex:1, padding:"7px", fontSize:10 }}>
+              {phase < selScenario.phases.length - 1 ? "Nächste Phase →"
+                : simMode === "attack" ? "→ Erkennung starten"
+                : simMode === "detect" ? "→ Verteidigung starten"
+                : "✓ Abschließen"}
+            </button>
+          </div>
+        </div>
+      )}
+
+
+      {/* ═══════ ACTIVE SCENARIO: ALLE INFOS DIREKT SICHTBAR ═══════ */}
+      {selScenario && curPhData && (() => {
+        const ph = curPhData;
+        const infCount = (ph.infect || []).length;
+        const tgtNode = NODES[ph.target || 0];
+        const infNames = (ph.infect || []).map(i => NODES[i].label);
+        return (
+          <div>
+            {/* 1. WAS PASSIERT */}
+            <div className="cc" style={{ padding:12, marginBottom:6, borderColor:"rgba(255,34,85,.15)" }}>
+              <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:6 }}>
+                <div style={{ fontSize:8, color:C.danger, fontFamily:"'JetBrains Mono',monospace", letterSpacing:1 }}>
+                  💀 ANGRIFF — PHASE {phase+1}/{selScenario.phases.length}
+                </div>
+                <div style={{ padding:"2px 7px", borderRadius:8, fontSize:7.5, fontFamily:"'JetBrains Mono',monospace", background:"rgba(255,34,85,.1)", color:C.danger }}>{selScenario.severity}</div>
+              </div>
+              <div style={{ fontSize:13, color:C.bright, fontWeight:700, marginBottom:6 }}>{ph.t}</div>
+              <div style={{ display:"flex", gap:5, flexWrap:"wrap" }}>
+                <div style={{ padding:"4px 8px", borderRadius:5, background:"rgba(255,34,85,.06)", border:"1px solid rgba(255,34,85,.15)", fontSize:8, color:C.danger, fontFamily:"'JetBrains Mono',monospace" }}>
+                  🎯 Ziel: {tgtNode.label}
+                </div>
+                {infCount > 0 && (
+                  <div style={{ padding:"4px 8px", borderRadius:5, background:"rgba(255,34,85,.06)", border:"1px solid rgba(255,34,85,.15)", fontSize:8, color:C.danger, fontFamily:"'JetBrains Mono',monospace" }}>
+                    ☠️ Infiziert: {infNames.join(", ")}
+                  </div>
+                )}
+                {infCount === 0 && (
+                  <div style={{ padding:"4px 8px", borderRadius:5, background:"rgba(255,170,0,.06)", border:"1px solid rgba(255,170,0,.15)", fontSize:8, color:C.warn, fontFamily:"'JetBrains Mono',monospace" }}>
+                    ⚡ Erstkontakt — noch keine Infektion
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* 2. WIE SENTIO ERKENNT */}
+            <div className="cc" style={{ padding:12, marginBottom:6, borderColor:"rgba(0,180,255,.15)" }}>
+              <div style={{ fontSize:8, color:C.accent, fontFamily:"'JetBrains Mono',monospace", letterSpacing:1, marginBottom:5 }}>
+                🔍 SENTIO ERKENNUNG
+              </div>
+              <div style={{ fontSize:12, color:C.bright, fontWeight:600, marginBottom:6 }}>{ph.detect}</div>
+              <div style={{ display:"flex", alignItems:"center", gap:5, flexWrap:"wrap" }}>
+                <span style={{ padding:"3px 7px", borderRadius:4, background:"rgba(0,180,255,.08)", border:"1px solid rgba(0,180,255,.15)", fontSize:8, color:C.accent, fontFamily:"'JetBrains Mono',monospace" }}>📡 SIEM</span>
+                <span style={{ color:"#6a8aaa", fontSize:10 }}>→</span>
+                <span style={{ padding:"3px 7px", borderRadius:4, background:"rgba(255,170,0,.06)", border:"1px solid rgba(255,170,0,.12)", fontSize:8, color:C.warn, fontFamily:"'JetBrains Mono',monospace" }}>⚡ {tgtNode.label}</span>
+                <span style={{ color:"#6a8aaa", fontSize:10 }}>→</span>
+                <span style={{ padding:"3px 7px", borderRadius:4, background:"rgba(0,255,136,.06)", border:"1px solid rgba(0,255,136,.12)", fontSize:8, color:C.safe, fontFamily:"'JetBrains Mono',monospace" }}>✓ ALARM</span>
+              </div>
+            </div>
+
+            {/* 3. WAS SENTIO DAGEGEN TUT */}
+            <div className="cc" style={{ padding:12, marginBottom:6, borderColor:"rgba(0,255,136,.15)" }}>
+              <div style={{ fontSize:8, color:C.safe, fontFamily:"'JetBrains Mono',monospace", letterSpacing:1, marginBottom:5 }}>
+                ◉ SENTIO VERTEIDIGUNG
+              </div>
+              <div style={{ fontSize:12, color:C.bright, fontWeight:600, marginBottom:5 }}>{ph.protect}</div>
+              <div style={{ fontSize:9.5, color:"#8a9aaa", lineHeight:1.5 }}>
+                SENTIO aktiviert Gegenmaßnahmen: Betroffene Knoten werden isoliert, Agenten gesichert, Angreifer blockiert.
+              </div>
+            </div>
+
+            {/* 4. UNSERE KI-AGENTEN */}
+            <div className="cc" style={{ padding:12, marginBottom:6 }}>
+              <div style={{ fontSize:8, fontFamily:"'JetBrains Mono',monospace", color:C.safe, letterSpacing:1, marginBottom:6 }}>
+                🤖 UNSERE FREUNDLICHEN KI-AGENTEN
+              </div>
+              <div style={{ display:"flex", gap:4, flexWrap:"wrap" }}>
+                {AGENTS.filter(a => a.status !== "rogue").map((a, i) => {
+                  const isHit = infCount > 0 && (
+                    (a.loc === "KI-AGENT" && (ph.infect||[]).includes(0)) ||
+                    (a.loc === "E-MAIL" && (ph.infect||[]).includes(3)) ||
+                    (a.loc === "AUTH" && (ph.infect||[]).includes(5)) ||
+                    (a.loc === "FINANZEN" && (ph.infect||[]).includes(2)) ||
+                    (a.loc === "LOGS" && (ph.infect||[]).includes(8))
+                  );
+                  return (
+                    <div key={i} style={{
+                      flex:"1 1 45%", padding:"6px 8px", borderRadius:6,
+                      background: isHit ? "rgba(255,34,85,.06)" : simMode==="shield" ? "rgba(0,255,136,.06)" : "rgba(0,180,255,.04)",
+                      border:`1px solid ${isHit ? "rgba(255,34,85,.2)" : simMode==="shield" ? "rgba(0,255,136,.15)" : "rgba(0,180,255,.1)"}`,
+                    }}>
+                      <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
+                        <div style={{ display:"flex", alignItems:"center", gap:5 }}>
+                          <div style={{ width:6, height:6, borderRadius:"50%", background: isHit ? C.danger : C.safe }} />
+                          <span style={{ fontSize:9, fontFamily:"'JetBrains Mono',monospace", fontWeight:700, color: isHit ? C.danger : C.bright }}>{a.name}</span>
+                        </div>
+                        <span style={{ fontSize:7, fontFamily:"'JetBrains Mono',monospace", color: isHit ? C.danger : simMode==="shield" ? C.safe : simMode==="detect" ? C.accent : C.safe }}>
+                          {isHit ? "⚠ GEFÄHRDET" : simMode==="shield" ? "🛡 VERTEIDIGT" : simMode==="detect" ? "🔍 SCANNT" : infCount > 0 ? "⚠ ALARM" : "● AKTIV"}
+                        </span>
+                      </div>
+                      <div style={{ fontSize:8, color:"#7a9ab0", marginTop:2 }}>
+                        {simMode==="shield" ? `Schützt ${a.loc} · Schild aktiv` : simMode==="detect" ? `Patrouilliert · Scannt ${a.loc}` : isHit ? `${a.loc} kompromittiert!` : `${a.role} · ${a.loc}`}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <div style={{ marginTop:6, padding:"5px 8px", borderRadius:5, background: simMode==="shield" ? "rgba(0,255,136,.05)" : "rgba(255,34,85,.05)", border:`1px solid ${simMode==="shield" ? "rgba(0,255,136,.15)" : "rgba(255,34,85,.12)"}`, display:"flex", alignItems:"center", gap:6 }}>
+                <div style={{ width:6, height:6, borderRadius:"50%", background: simMode==="shield" ? C.safe : C.danger }} />
+                <span style={{ fontSize:9, fontFamily:"'JetBrains Mono',monospace", color: simMode==="shield" ? C.safe : C.danger, fontWeight:600 }}>PHANTOM-X</span>
+                <span style={{ fontSize:8, color: simMode==="shield" ? C.safe : C.danger }}>
+                  {simMode==="shield" ? "✕ GESPERRT & VERNICHTET" : simMode==="detect" ? "🔍 WIRD GEJAGT" : "💀 AKTIVER ANGREIFER"}
+                </span>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* ═══════ TABS — NUR OHNE AKTIVES SZENARIO ═══════ */}
+      {!selScenario && (
+        <>
+          <div style={{ display:"flex", gap:3, marginBottom:8 }}>
+            {[
+              { id:"attack", l:"⚡ Angriffe" },
+              { id:"agent", l:"◉ Agenten" },
+              { id:"shield", l:"🛡 Abwehr" },
+            ].map(tb => (
+              <div key={tb.id} onClick={() => setTab(tb.id)} style={{
+                flex:1, textAlign:"center", padding:"7px 4px", borderRadius:7, cursor:"pointer",
+                background: tab===tb.id ? "rgba(0,180,255,.08)" : "transparent",
+                border:`1px solid ${tab===tb.id ? "rgba(0,180,255,.2)" : "transparent"}`,
+                fontFamily:"'JetBrains Mono',monospace", fontSize:9, fontWeight:600,
+                color: tab===tb.id ? C.accent : "#7a9ab0", transition:"all .25s",
+              }}>{tb.l}</div>
+            ))}
+          </div>
+
+          {tab === "attack" && (
+            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:6 }}>
+              {SCENARIOS.map((s, i) => (
+                <div key={i} className="cc" style={{ padding:12, cursor:"pointer" }} onClick={() => { setSelScenario(s); setPhase(0); setSimMode("attack"); setPlaying(true); }}>
+                  <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:5 }}>
+                    <span style={{ fontSize:18 }}>{s.icon}</span>
+                    <span style={{ padding:"2px 6px", borderRadius:8, fontSize:7.5, fontFamily:"'JetBrains Mono',monospace", background: s.severity==="KRITISCH"?"rgba(255,34,85,.1)":"rgba(255,170,0,.08)", color: s.severity==="KRITISCH"?C.danger:C.warn }}>{s.severity}</span>
+                  </div>
+                  <div style={{ fontFamily:"'Orbitron',sans-serif", fontSize:10, fontWeight:700, color:C.bright, marginBottom:4 }}>{s.name}</div>
+                  <div style={{ fontSize:9, color:"#8a9aaa", lineHeight:1.5, marginBottom:6 }}>{s.desc}</div>
+                  <div style={{ fontSize:7.5, color:C.accent, textAlign:"right" }}>▶ Simulation starten</div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {tab === "agent" && (
+            <div className="cc" style={{ padding:12 }}>
+              <div style={{ fontSize:8, fontFamily:"'JetBrains Mono',monospace", color:C.accent, letterSpacing:2, marginBottom:8 }}>AGENTEN-ÜBERSICHT</div>
+              {AGENTS.map((a, i) => (
+                <div key={i} style={{
+                  display:"flex", justifyContent:"space-between", alignItems:"center",
+                  padding:"7px 9px", borderRadius:6, marginBottom:4,
+                  background: a.status==="rogue"?"rgba(255,34,85,.08)":a.status==="suspicious"?"rgba(255,170,0,.06)":"rgba(0,180,255,.03)",
+                  border:`1px solid ${a.status==="rogue"?"rgba(255,34,85,.15)":a.status==="suspicious"?"rgba(255,170,0,.1)":"rgba(0,180,255,.06)"}`,
+                }}>
+                  <div style={{ display:"flex", alignItems:"center", gap:6 }}>
+                    <div style={{ width:7, height:7, borderRadius:"50%", background:a.status==="rogue"?C.danger:a.status==="suspicious"?C.warn:C.safe }} />
+                    <span style={{ fontSize:10, fontFamily:"'JetBrains Mono',monospace", fontWeight:600, color:C.bright }}>{a.name}</span>
+                    <span style={{ fontSize:8.5, color:"#8a9aaa" }}>{a.role}</span>
+                  </div>
+                  <div style={{ display:"flex", alignItems:"center", gap:6 }}>
+                    <span style={{ fontSize:8, color:"#7a9ab0" }}>{a.loc}</span>
+                    <span style={{ fontSize:9, fontFamily:"'JetBrains Mono',monospace", fontWeight:700, color:a.risk>70?C.danger:a.risk>30?C.warn:C.safe }}>{a.risk}%</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {tab === "shield" && (
+            <div className="cc" style={{ padding:12 }}>
+              <div style={{ fontFamily:"'Orbitron',sans-serif", fontSize:11, fontWeight:700, color:C.bright, marginBottom:3 }}>◉ SENTIO Schutzmaßnahmen 2026</div>
+              <div style={{ fontSize:9, color:"#8a9aaa", marginBottom:10 }}>Verteidigung gegen autonome KI-Agenten</div>
+              {DEFENSES.map((d, i) => (
+                <div key={i} style={{
+                  display:"flex", gap:8, padding:"8px", borderRadius:6,
+                  border:`1px solid ${d.p==="KRITISCH"?"rgba(255,34,85,.12)":d.p==="HOCH"?"rgba(255,170,0,.08)":"rgba(0,180,255,.06)"}`,
+                  background: d.p==="KRITISCH"?"rgba(255,34,85,.04)":d.p==="HOCH"?"rgba(255,170,0,.02)":"rgba(0,180,255,.02)",
+                  marginBottom:5,
+                }}>
+                  <span style={{ fontSize:18, minWidth:24, textAlign:"center" }}>{d.icon}</span>
+                  <div style={{ flex:1 }}>
+                    <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:2 }}>
+                      <span style={{ fontFamily:"'Orbitron',sans-serif", fontSize:9.5, fontWeight:700, color:C.bright }}>{d.t}</span>
+                      <span style={{ padding:"1px 5px", borderRadius:6, fontSize:7, fontFamily:"'JetBrains Mono',monospace", background: d.p==="KRITISCH"?"rgba(255,34,85,.1)":d.p==="HOCH"?"rgba(255,170,0,.08)":"rgba(0,180,255,.06)", color: d.p==="KRITISCH"?C.danger:d.p==="HOCH"?C.warn:C.accent }}>{d.p}</span>
+                    </div>
+                    <div style={{ fontSize:9, color:"#8a9aaa", lineHeight:1.5 }}>{d.d}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+
+
+      {/* FOOTER */}
+      <div style={{ textAlign:"center", padding:"16px 0 6px", fontFamily:"'JetBrains Mono',monospace", fontSize:7.5, color:"#1a2a3a", letterSpacing:2 }}>
+        SENTIO-SQ1111 — AGENTIC AI SECURITY TRAINING<br/>
+        <span style={{ fontSize:7 }}>SANDQUEEN CYBERSECURITY — 2026</span>
+      </div>
+    </div>
+  );
+}
+
+
+ReactDOM.createRoot(document.getElementById("root")).render(<SentioDemo />);
+</script>
+</body>
+</html>
